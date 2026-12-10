@@ -151,8 +151,9 @@
     const on = owned.has(w.slug);
     const loc = locText(w);
     const ultimate = /ultimate edition/i.test(loc + ' ' + (w.description || ''));
-    const s = w.stats && typeof w.stats === 'object' ? GTA.renderStats(w.stats) : '';
-    const facts = [['Class', classOf(w)], ['Base weapon', w.variant_of?.name], ['Manufacturer', w.manufacturer], ['Fire mode', w.fire_mode], ['Caliber', w.caliber], ['Ammo', w.ammo_type]]
+    const st = Object.fromEntries(Object.entries(w.stats || {}).filter(([k, v]) => typeof v === 'number' && k !== 'magazine'));
+    const s = Object.keys(st).length ? GTA.renderStats(st) : '';
+    const facts = [['Class', classOf(w)], ['Base weapon', w.variant_of?.name], ['Manufacturer', w.manufacturer], ['Fire mode', w.fire_mode], ['Caliber', w.caliber], ['Ammo', w.ammo_type], ['Magazine', w.stats?.magazine]]
       .filter(([, v]) => v && typeof v !== 'object').map(([k, v]) => `<dt>${k}</dt><dd>${GTA.esc(v)}</dd>`).join('');
     return `<img class="modal-hero" style="object-fit:contain;padding:16px;background:radial-gradient(circle at 50% 60%, #7a1f63, #16121f 75%)" src="${GTA.esc(GTA.img(icon(w)))}" alt="" onerror="this.remove()">
       <div class="modal-body">

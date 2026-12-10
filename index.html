@@ -110,7 +110,7 @@
   // Hero: a landscape wallpaper or Vice City banner
   const wp = (db.wallpapers || []).find(w => /vice|beach|sunset|city/i.test(w.name + w.slug)) || (db.wallpapers || [])[0];
   const vc = (db.regions || []).find(r => /vice/i.test(r.name));
-  const heroSrc = (wp && (wp.image || wp.full || wp.thumb || (wp.downloads && (wp.downloads[0]?.url || wp.downloads[0]?.src || wp.downloads[0])))) || vc?.banner;
+  const heroSrc = vc?.banner || (wp && (wp.thumb || wp.image || (wp.downloads && (wp.downloads[0]?.src || wp.downloads[0]?.url))));
   if (heroSrc && typeof heroSrc === 'string') {
     const h = document.getElementById('hero-img');
     h.onload = () => h.classList.add('loaded');

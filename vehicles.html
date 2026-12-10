@@ -149,12 +149,14 @@
       ['Seats', v.seats], ['Storage', typeof v.storage === 'object' ? null : v.storage], ['Road rating', v.rating_road], ['Off-road rating', v.rating_off_road]]
       .filter(([, x]) => x != null && x !== '').map(([k, x]) => `<dt>${k}</dt><dd>${GTA.esc(x)}</dd>`).join('');
     const colours = (v.factory_colours || []).map(c => {
-      const name = typeof c === 'string' ? c : (c.name || '');
-      const hex = typeof c === 'object' ? (c.hex || c.color || c.colour || '') : '';
-      return `<span class="swatch"><i style="background:${/^#?[0-9a-f]{3,8}$/i.test(hex) ? (hex[0] === '#' ? hex : '#' + hex) : 'var(--surface)'}"></i>${GTA.esc(name)}</span>`;
+      const isHex = typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c);
+      const name = isHex ? '' : typeof c === 'string' ? c : (c.name || '');
+      const hex = isHex ? c : typeof c === 'object' ? (c.hex || c.color || c.colour || '') : '';
+      const bg = /^#?[0-9a-f]{3,8}$/i.test(hex) ? (hex[0] === '#' ? hex : '#' + hex) : 'var(--surface)';
+      return name ? `<span class="swatch"><i style="background:${bg}"></i>${GTA.esc(name)}</span>` : `<span class="swatch" style="padding:4px" title="${GTA.esc(hex)}"><i style="background:${bg};width:22px;height:22px"></i></span>`;
     }).join('');
     const variants = (v.standout_variants || []).map(s => {
-      const n = typeof s === 'string' ? s : s.name; const im = typeof s === 'object' ? (s.image || s.icon) : null;
+      const n = typeof s === 'string' ? s : s.name; const vv = typeof s === 'object' && all.find(x => x.slug === s.slug); const im = typeof s === 'object' ? (s.image || s.icon || vv?.icon) : null;
       return `<div class="card" style="cursor:default"><div class="card-icon">${im ? `<img src="${GTA.esc(GTA.img(im))}" alt="" onerror="this.remove()">` : '★'}</div><div class="card-info"><div class="card-name">${GTA.esc(n)}</div>${s.description ? `<div class="card-sub" style="white-space:normal">${GTA.esc(s.description)}</div>` : ''}</div></div>`;
     }).join('');
     const isOwned = owned.has(v.slug);
