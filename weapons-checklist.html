@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2b0f45" />
+  <title>GTA VI – Legendary Weapons</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .sec { margin-bottom: 14px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--surface); }
+    .sec-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; user-select: none; background: linear-gradient(90deg, rgba(122,31,99,0.35), rgba(22,18,31,0)); }
+    .sec-head h3 { font-family: 'Anton', Impact, sans-serif; font-weight: 400; font-size: 1.2rem; text-transform: uppercase; transform: skewX(-6deg); flex: 1; }
+    .sec-head .cnt { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .sec-head .cnt b { color: var(--teal); }
+    .sec-head .chev { color: var(--muted); transition: transform 0.2s; }
+    .sec.closed .chev { transform: rotate(-90deg); }
+    .sec.closed .sec-body { display: none; }
+    .sec-bar { height: 3px; background: var(--surface2); }
+    .sec-bar div { height: 100%; background: var(--sunset); transition: width 0.3s; }
+    .sec-body { display: grid; gap: 8px; padding: 10px; }
+    .wrow { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border); cursor: pointer; }
+    .wrow.on { border-color: rgba(46,230,214,0.45); }
+    .wrow.on .card-name { color: var(--muted); text-decoration: line-through; }
+    .wimg { width: 84px; height: 48px; border-radius: 8px; background: var(--surface); flex-shrink: 0; overflow: hidden; }
+    .wimg img { width: 100%; height: 100%; object-fit: contain; }
+    .wrow .card-sub { white-space: normal; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .model { font-size: 0.68rem; color: var(--accent); font-weight: 600; margin-top: 2px; }
+    .reset { margin: 10px auto 0; display: block; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-family: inherit; font-size: 0.8rem; cursor: pointer; }
+    .reset:hover { border-color: #ff4f6a; color: #ff4f6a; }
+    .loc { background: var(--surface2); border: 1px solid var(--border); border-left: 3px solid var(--accent2); border-radius: 8px; padding: 10px 12px; font-size: 0.84rem; line-height: 1.55; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn { padding: 9px 14px; border-radius: 8px; font-size: 0.8rem; font-weight: 700; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface2); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #000; }
+  </style>
+</head>
+<body>
+<div class="sunset-bar"></div>
+<header>
+  <a class="logo" href="index.html"><span class="wordmark">Leonida <span class="vi">VI</span></span><span class="page-name">Legendary Weapons</span></a>
+  <nav>
+    <a class="nav-link" href="index.html">Home</a>
+    <a class="nav-link" href="vehicles.html">Garage</a>
+    <a class="nav-link active" href="weapons-checklist.html">Weapons</a>
+    <a class="nav-link" href="database.html">Database</a>
+    <a class="nav-link" href="checklist.html">Checklist</a>
+  </nav>
+</header>
+
+<div class="page-banner"><h1>Legendary Weapons</h1><p>Tick them off as you find them. Progress is saved on this device.</p></div>
+<div id="controls">
+  <input id="search" class="search" type="search" placeholder="Search weapons or locations…" autocomplete="off" />
+  <select id="status" class="search"><option value="todo">To do</option><option value="owned">Owned</option><option value="all" selected>All</option></select>
+  <select id="cls" class="search"><option value="All">All classes</option></select>
+</div>
+
+<main>
+  <div class="progress" id="progress"></div>
+  <div id="sections"><div class="loading">Loading the arsenal…</div></div>
+  <button class="reset" id="reset" hidden>Reset progress</button>
+</main>
+
+<footer>Data provided by <a href="https://metaforge.app/gta-6/checklist/weapons" target="_blank" rel="noopener">metaforge.app</a> · Fan-made, not affiliated with Rockstar Games</footer>
+
+<script src="common.js"></script>
+<script>
+(async () => {
+  const secEl = document.getElementById('sections');
+  let db;
+  try { db = await GTA.load(); }
+  catch (e) { secEl.innerHTML = `<div class="empty">Couldn't reach MetaForge right now. Try again in a minute.</div>`; return; }
+
+  // Every weapon in the data, wherever it sits
+  const allWeapons = [];
+  for (const c of GTA.categories(db)) for (const e of db[c]) if (e.tab === 'weapons' || c === 'weapons') allWeapons.push(e);
+  const legendary = allWeapons.filter(w => w.is_unique_variant);
+
+  const ORDER = ['Pistols','Revolvers','Submachine Guns','Shotguns','Assault Rifles','Small Game Rifles','Tactical Rifles','Sniper Rifles','Machine Guns','Melee Weapons'];
+  const norm = s => String(s || '').toLowerCase().replace(/s$/, '').replace(/[^a-z]/g, '');
+  const classOf = w => {
+    for (const cand of [w.weapon_class, w.subcategory, w.weapon_group]) {
+      const hit = ORDER.find(o => norm(o) === norm(cand));
+      if (hit) return hit;
+    }
+    const base = w.weapon_class || w.subcategory || 'Other';
+    return /melee|knife|bat/i.test(base) ? 'Melee Weapons' : base;
+  };
+  const classes = [...new Set(legendary.map(classOf))].sort((a, b) => {
+    const ia = ORDER.indexOf(a), ib = ORDER.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+  });
+
+  const locText = w => (w.obtained_from || []).map(o => typeof o === 'string' ? o : (o.text || o.name || '')).filter(Boolean).join(' ');
+  const icon = w => w.icon || `gta-6/progress/weapons/${w.slug}.webp`;
+  const owned = GTA.store('owned.legendary');
+  const collapsed = GTA.store('collapsed.legendary');
+  let q = '', status = 'all', cls = 'All';
+
+  document.getElementById('cls').insertAdjacentHTML('beforeend', classes.map(c => `<option>${GTA.esc(c)}</option>`).join(''));
+  document.getElementById('search').oninput = e => { q = e.target.value.trim().toLowerCase(); render(); };
+  document.getElementById('status').onchange = e => { status = e.target.value; render(); };
+  document.getElementById('cls').onchange = e => { cls = e.target.value; render(); };
+
+  function render() {
+    const n = legendary.filter(w => owned.has(w.slug)).length, total = legendary.length;
+    const pct = total ? Math.round(n / total * 100) : 0;
+    document.getElementById('progress').innerHTML = `<div class="progress-top"><span>Owned</span><span>${pct}%</span></div>
+      <div class="big-num" style="font-family:Anton,Impact,sans-serif;font-size:1.6rem;margin-bottom:8px">${n}<span style="font-size:0.9rem;color:var(--muted)"> / ${total}</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>`;
+    document.getElementById('reset').hidden = !n;
+
+    if (!legendary.length) { secEl.innerHTML = `<div class="empty">No legendary weapons in the data yet.</div>`; return; }
+    let html = '';
+    for (const c of classes) {
+      if (cls !== 'All' && c !== cls) continue;
+      const inClass = legendary.filter(w => classOf(w) === c);
+      const shown = inClass.filter(w => {
+        const on = owned.has(w.slug);
+        return (status === 'all' || (status === 'owned') === on) &&
+          (!q || [w.name, w.variant_of?.name, locText(w), w.description].filter(Boolean).join(' ').toLowerCase().includes(q));
+      });
+      if (!shown.length) continue;
+      const got = inClass.filter(w => owned.has(w.slug)).length;
+      const closed = collapsed.has(c) && !q;
+      html += `<div class="sec ${closed ? 'closed' : ''}" data-cls="${GTA.esc(c)}">
+        <div class="sec-head"><h3>${GTA.esc(c)}</h3><span class="cnt"><b>${got}</b> / ${inClass.length} · ${Math.round(got / inClass.length * 100)}%</span><span class="chev">▾</span></div>
+        <div class="sec-bar"><div style="width:${got / inClass.length * 100}%"></div></div>
+        <div class="sec-body">${shown.map(w => {
+          const on = owned.has(w.slug);
+          return `<div class="wrow ${on ? 'on' : ''}" data-slug="${GTA.esc(w.slug)}">
+            <button class="own-btn ${on ? 'on' : ''}" aria-label="Owned">✓</button>
+            <div class="wimg"><img loading="lazy" src="${GTA.esc(GTA.img(icon(w)))}" alt="" onerror="this.remove()"></div>
+            <div class="card-info"><div class="card-name">${GTA.esc(w.name)}</div>
+              ${w.variant_of?.name ? `<div class="model">${GTA.esc(w.variant_of.name)}</div>` : ''}
+              <div class="card-sub">${GTA.esc(locText(w) || w.description || '')}</div></div>
+          </div>`;
+        }).join('')}</div></div>`;
+    }
+    secEl.innerHTML = html || `<div class="empty">${status === 'owned' ? 'Nothing ticked off yet.' : 'Nothing matches that.'}</div>`;
+  }
+
+  secEl.onclick = e => {
+    const head = e.target.closest('.sec-head');
+    if (head) { collapsed.toggle(head.parentNode.dataset.cls); head.parentNode.classList.toggle('closed'); return; }
+    const row = e.target.closest('.wrow'); if (!row) return;
+    const w = legendary.find(x => x.slug === row.dataset.slug);
+    if (e.target.closest('.own-btn')) { owned.toggle(w.slug); render(); return; }
+    GTA.openDetail(w, 'weapons', detail);
+  };
+
+  function detail(w) {
+    const on = owned.has(w.slug);
+    const loc = locText(w);
+    const ultimate = /ultimate edition/i.test(loc + ' ' + (w.description || ''));
+    const s = w.stats && typeof w.stats === 'object' ? GTA.renderStats(w.stats) : '';
+    const facts = [['Class', classOf(w)], ['Base weapon', w.variant_of?.name], ['Manufacturer', w.manufacturer], ['Fire mode', w.fire_mode], ['Caliber', w.caliber], ['Ammo', w.ammo_type]]
+      .filter(([, v]) => v && typeof v !== 'object').map(([k, v]) => `<dt>${k}</dt><dd>${GTA.esc(v)}</dd>`).join('');
+    return `<img class="modal-hero" style="object-fit:contain;padding:16px;background:radial-gradient(circle at 50% 60%, #7a1f63, #16121f 75%)" src="${GTA.esc(GTA.img(icon(w)))}" alt="" onerror="this.remove()">
+      <div class="modal-body">
+        <div><h2>${GTA.esc(w.name)}</h2><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag">${GTA.esc(classOf(w))}</span><span class="tag gold">Legendary</span></div></div>
+        <label class="own-row" id="own-row" style="display:flex;align-items:center;gap:10px;cursor:pointer"><span class="own-btn ${on ? 'on' : ''}">✓</span> ${on ? 'Owned' : 'Mark as owned'}</label>
+        ${loc ? `<div><div class="section-title">Where to get it</div><div class="loc">${GTA.esc(loc)}</div></div>` : ''}
+        ${w.description && w.description !== loc ? `<div class="desc">${GTA.esc(w.description)}</div>` : ''}
+        ${s ? `<div><div class="section-title">Stats</div>${s}</div>` : ''}
+        ${facts ? `<div><div class="section-title">Details</div><dl class="kv">${facts}</dl></div>` : ''}
+        <div class="btn-row">
+          ${ultimate ? `<a class="btn primary" href="https://metaforge.app/gta-6/editions" target="_blank" rel="noopener">Ultimate Edition reward ›</a>`
+                     : `<a class="btn primary" href="https://metaforge.app/gta-6/map/leonida" target="_blank" rel="noopener">Open Leonida map ›</a>`}
+          <a class="btn" href="https://metaforge.app/gta-6/database/weapons/${encodeURIComponent(w.slug)}" target="_blank" rel="noopener">MetaForge page ›</a>
+        </div>
+      </div>`;
+  }
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#own-row')) return;
+    const name = document.querySelector('#modal-content h2')?.textContent;
+    const w = legendary.find(x => x.name === name); if (!w) return;
+    owned.toggle(w.slug); GTA.openDetail(w, 'weapons', detail); render();
+  });
+
+  document.getElementById('reset').onclick = () => {
+    if (!confirm('Clear all legendary weapon progress on this device?')) return;
+    owned.all().forEach(s => owned.toggle(s)); render();
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

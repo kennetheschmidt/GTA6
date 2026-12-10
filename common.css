@@ -134,3 +134,9 @@ footer a { text-decoration: none; }
 .page-banner::after { content: ''; position: absolute; right: -10px; bottom: -6px; width: 180px; height: 120px; opacity: 0.35;
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 120'><g fill='%23140818'><path d='M120 120 C118 80 122 50 132 22 L135 23 C126 50 123 82 125 120Z'/><path d='M133 22 C115 10 95 12 82 22 C100 16 118 18 131 26Z M133 22 C150 8 168 10 178 20 C162 15 148 18 135 26Z M133 22 C128 4 112 -2 100 2 C114 4 126 12 131 24Z M133 22 C142 4 158 0 170 6 C156 6 144 12 135 25Z M133 22 C120 30 112 44 110 58 C118 44 126 34 134 26Z M133 22 C146 30 154 44 156 56 C148 44 140 34 132 26Z'/><path d='M60 120 C60 92 64 70 72 50 L75 51 C68 72 65 94 65 120Z'/><path d='M73 50 C60 40 44 42 34 50 C48 46 62 48 72 54Z M73 50 C86 38 102 40 110 48 C98 45 86 48 75 54Z M73 50 C70 34 58 30 48 32 C60 34 68 42 72 52Z M73 50 C64 58 58 68 58 78 C64 68 70 60 74 54Z'/></g></svg>") no-repeat right bottom / contain; }
 .page-card-title, .section-hd { font-family: 'Anton', Impact, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; }
+
+@media (max-width: 600px) {
+  nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; }
+  nav::-webkit-scrollbar { display: none; }
+  .nav-link { padding: 7px 11px; white-space: nowrap; }
+}

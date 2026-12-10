@@ -7,8 +7,8 @@
   <title>GTA VI – Checklist</title>
   <link rel="stylesheet" href="common.css" />
   <style>
-    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    @media (max-width: 560px) { .two { grid-template-columns: 1fr; } }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    
     .progress a { text-decoration: none; font-size: 0.75rem; font-weight: 700; }
     .big-num { font-family: 'Anton', Impact, sans-serif; font-size: 1.6rem; color: #fff; line-height: 1; }
     .ach { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border); cursor: pointer; }
@@ -25,6 +25,7 @@
   <nav>
     <a class="nav-link" href="index.html">Home</a>
     <a class="nav-link" href="vehicles.html">Garage</a>
+    <a class="nav-link" href="weapons-checklist.html">Weapons</a>
     <a class="nav-link" href="database.html">Database</a>
     <a class="nav-link active" href="checklist.html">Checklist</a>
   </nav>
@@ -54,6 +55,8 @@
   const ach = db.achievements || [];
   const done = GTA.store('done.achievements');
   const owned = GTA.store('owned.vehicles');
+  const ownedW = GTA.store('owned.legendary');
+  const legendary = GTA.categories(db).flatMap(c => db[c]).filter(e => e.is_unique_variant && e.tab === 'weapons');
   let q = '', show = 'all';
 
   function bar(title, n, total, link) {
@@ -66,7 +69,8 @@
   function render() {
     document.getElementById('summary').innerHTML =
       bar('Achievements', ach.filter(a => done.has(a.slug)).length, ach.length) +
-      bar('Garage', (db.vehicles || []).filter(v => owned.has(v.slug)).length, (db.vehicles || []).length, '<a href="vehicles.html">Open garage ›</a>');
+      bar('Garage', (db.vehicles || []).filter(v => owned.has(v.slug)).length, (db.vehicles || []).length, '<a href="vehicles.html">Open garage ›</a>') +
+      bar('Legendary weapons', legendary.filter(w => ownedW.has(w.slug)).length, legendary.length, '<a href="weapons-checklist.html">Open tracker ›</a>');
     const list = ach.filter(a => {
       const d = done.has(a.slug);
       return (show === 'all' || (show === 'done') === d) &&

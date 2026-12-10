@@ -55,6 +55,11 @@
     <div class="page-card-title">Garage</div>
     <div class="page-card-desc">Every car, bike and boat. Compare stats, sort by speed or price, and tick off what you own.</div>
   </a>
+  <a href="weapons-checklist.html" class="page-card" data-cat="legendary">
+    <div class="bg"></div><span class="page-card-count"></span>
+    <div class="page-card-title">Legendary Weapons</div>
+    <div class="page-card-desc">Every named weapon, where to find it, and your progress.</div>
+  </a>
   <a href="database.html?cat=weapons" class="page-card" data-cat="weapons">
     <div class="bg"></div><span class="page-card-count"></span>
     <div class="page-card-title">Weapons</div>
@@ -115,9 +120,10 @@
   // Card backgrounds + counts from the data
   const pick = { vehicles: () => db.vehicles?.find(v => v.slug === 'bravado-gauntlet-hellfire') || db.vehicles?.[0],
                  places: () => vc || db.places?.[0] };
+  const legendary = cats.flatMap(c => db[c]).filter(e => e.is_unique_variant && e.tab === 'weapons');
   document.querySelectorAll('.page-card').forEach(card => {
     const c = card.dataset.cat;
-    const list = c ? db[c] : null;
+    const list = c === 'legendary' ? legendary : c ? db[c] : null;
     const countEl = card.querySelector('.page-card-count');
     if (c === 'places') countEl.textContent = ((db.places?.length || 0) + (db.regions?.length || 0)) || '';
     else if (list) countEl.textContent = list.length;
