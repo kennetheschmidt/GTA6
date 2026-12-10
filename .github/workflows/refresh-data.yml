@@ -1,0 +1,33 @@
+name: Refresh MetaForge data
+
+# Pulls the GTA VI database from MetaForge once a day and commits it to
+# data/database.json so the pages load fast and don't depend on CORS proxies.
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download database
+        run: |
+          mkdir -p data
+          curl -sf --retry 3 --retry-delay 10 \
+            -H "Accept: application/json" \
+            -A "Leonida-VI-companion (github.com/${{ github.repository }})" \
+            "https://metaforge.app/api/gta-6/database" -o /tmp/db.json
+          python3 -c "import json,sys; d=json.load(open('/tmp/db.json')); assert isinstance(d,dict) and d.get('vehicles'), 'unexpected shape'; json.dump(d, open('data/database.json','w'), separators=(',',':'))"
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/database.json
+          git diff --cached --quiet || (git commit -m "data: refresh MetaForge GTA VI database" && git push)

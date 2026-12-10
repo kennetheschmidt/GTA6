@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2b0f45" />
+  <title>GTA VI – Database</title>
+  <link rel="stylesheet" href="common.css" />
+</head>
+<body>
+<div class="sunset-bar"></div>
+<header>
+  <a class="logo" href="index.html"><span class="wordmark">Leonida <span class="vi">VI</span></span><span class="page-name">Database</span></a>
+  <nav>
+    <a class="nav-link" href="index.html">Home</a>
+    <a class="nav-link" href="vehicles.html">Garage</a>
+    <a class="nav-link active" href="database.html">Database</a>
+    <a class="nav-link" href="checklist.html">Checklist</a>
+  </nav>
+</header>
+
+<div class="page-banner"><h1 id="banner-title">Database</h1><p id="banner-sub">Everything in Leonida, from MetaForge.</p></div>
+<div class="cat-tabs" id="tabs"></div>
+<div id="controls"><input id="search" class="search" type="search" placeholder="Search…" autocomplete="off" /></div>
+<div class="chips" id="chips" hidden></div>
+
+<main>
+  <div class="result-count" id="count"></div>
+  <div class="grid" id="grid"><div class="loading">Loading Leonida…</div></div>
+</main>
+
+<footer>Data provided by <a href="https://metaforge.app/gta-6/database" target="_blank" rel="noopener">metaforge.app</a> · Fan-made, not affiliated with Rockstar Games</footer>
+
+<script src="common.js"></script>
+<script>
+(async () => {
+  const grid = document.getElementById('grid');
+  let db;
+  try { db = await GTA.load(); }
+  catch (e) { grid.innerHTML = `<div class="empty">Couldn't reach MetaForge right now. Try again in a minute.</div>`; return; }
+
+  const ORDER = ['characters','vehicles','weapons','places','regions','robberies','activities','achievements','wildlife','brands','radio'];
+  const cats = GTA.categories(db).sort((a, b) => {
+    const ia = ORDER.indexOf(a), ib = ORDER.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  const params = new URLSearchParams(location.search);
+  let cat = cats.includes(params.get('cat')) ? params.get('cat') : cats[0];
+  let sub = 'All';
+  let q = '';
+
+  const tabs = document.getElementById('tabs');
+  tabs.innerHTML = cats.map(c => `<button class="cat-tab" data-cat="${c}">${GTA.esc(GTA.label(c))}<span class="cat-count">${db[c].length}</span></button>`).join('');
+  tabs.onclick = e => { const b = e.target.closest('.cat-tab'); if (!b) return; cat = b.dataset.cat; sub = 'All'; history.replaceState(null, '', '?cat=' + cat); setup(); };
+
+  const chips = document.getElementById('chips');
+  chips.onclick = e => { const b = e.target.closest('.filter-btn'); if (!b) return; sub = b.dataset.sub; renderChips(); render(); };
+  document.getElementById('search').oninput = e => { q = e.target.value.trim().toLowerCase(); render(); };
+
+  function subOf(e) { return e.subcategory || e.class || e.type || e.category || ''; }
+
+  function renderChips() {
+    const subs = [...new Set(db[cat].map(subOf).filter(Boolean))].sort();
+    chips.hidden = subs.length < 2;
+    chips.innerHTML = ['All', ...subs].map(s => `<button class="filter-btn ${s === sub ? 'active' : ''}" data-sub="${GTA.esc(s)}">${GTA.esc(s)}</button>`).join('');
+  }
+
+  function setup() {
+    tabs.querySelectorAll('.cat-tab').forEach(b => b.classList.toggle('active', b.dataset.cat === cat));
+    tabs.querySelector('.active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    document.getElementById('banner-title').textContent = GTA.label(cat);
+    document.getElementById('banner-sub').textContent = `${db[cat].length} entries`;
+    document.getElementById('search').placeholder = `Search ${GTA.label(cat).toLowerCase()}…`;
+    document.title = `GTA VI – ${GTA.label(cat)}`;
+    renderChips(); render();
+  }
+
+  function render() {
+    const list = db[cat].filter(e =>
+      (sub === 'All' || subOf(e) === sub) &&
+      (!q || [e.name, subOf(e), e.manufacturer, e.role, e.region?.name, e.tagline].filter(Boolean).join(' ').toLowerCase().includes(q)));
+    document.getElementById('count').textContent = `${list.length} of ${db[cat].length}`;
+    if (!list.length) { grid.innerHTML = `<div class="empty">Nothing matches that.</div>`; return; }
+    grid.innerHTML = list.map((e, i) => {
+      const icon = GTA.firstImage(e);
+      const meta = [subOf(e), e.region?.name || e.store, e.price != null ? GTA.money(e.price) : null].filter(Boolean).join(' · ');
+      return `<div class="card" data-i="${db[cat].indexOf(e)}">
+        <div class="card-icon">${icon ? `<img loading="lazy" src="${GTA.esc(GTA.img(icon))}" alt="" onerror="this.replaceWith(document.createTextNode('${GTA.esc((e.name||'?')[0])}'))">` : GTA.esc((e.name || '?')[0])}</div>
+        <div class="card-info"><div class="card-name">${GTA.esc(e.name)}</div><div class="card-sub">${GTA.esc(meta)}</div></div>
+      </div>`;
+    }).join('');
+  }
+
+  grid.onclick = e => { const c = e.target.closest('.card'); if (c) GTA.openDetail(db[cat][+c.dataset.i], cat); };
+
+  setup();
+})();
+</script>
+</body>
+</html>

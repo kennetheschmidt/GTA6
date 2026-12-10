@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2b0f45" />
+  <title>GTA VI – Checklist</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 560px) { .two { grid-template-columns: 1fr; } }
+    .progress a { text-decoration: none; font-size: 0.75rem; font-weight: 700; }
+    .big-num { font-family: 'Anton', Impact, sans-serif; font-size: 1.6rem; color: #fff; line-height: 1; }
+    .ach { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border); cursor: pointer; }
+    .ach.done { border-color: rgba(46,230,214,0.45); }
+    .ach.done .card-name { color: var(--muted); text-decoration: line-through; }
+    .ach .card-sub { white-space: normal; }
+    .list { display: grid; gap: 8px; }
+  </style>
+</head>
+<body>
+<div class="sunset-bar"></div>
+<header>
+  <a class="logo" href="index.html"><span class="wordmark">Leonida <span class="vi">VI</span></span><span class="page-name">Checklist</span></a>
+  <nav>
+    <a class="nav-link" href="index.html">Home</a>
+    <a class="nav-link" href="vehicles.html">Garage</a>
+    <a class="nav-link" href="database.html">Database</a>
+    <a class="nav-link active" href="checklist.html">Checklist</a>
+  </nav>
+</header>
+
+<div class="page-banner"><h1>Road to 100%</h1><p>Your progress is saved on this device.</p></div>
+<div id="controls">
+  <input id="search" class="search" type="search" placeholder="Search achievements…" autocomplete="off" />
+  <select id="show" class="search"><option value="all">All</option><option value="todo">To do</option><option value="done">Done</option></select>
+</div>
+
+<main>
+  <div class="two" id="summary"></div>
+  <div class="list" id="list"><div class="loading">Loading…</div></div>
+</main>
+
+<footer>Data provided by <a href="https://metaforge.app/gta-6/checklist" target="_blank" rel="noopener">metaforge.app</a> · Fan-made, not affiliated with Rockstar Games</footer>
+
+<script src="common.js"></script>
+<script>
+(async () => {
+  const listEl = document.getElementById('list');
+  let db;
+  try { db = await GTA.load(); }
+  catch (e) { listEl.innerHTML = `<div class="empty">Couldn't reach MetaForge right now. Try again in a minute.</div>`; return; }
+
+  const ach = db.achievements || [];
+  const done = GTA.store('done.achievements');
+  const owned = GTA.store('owned.vehicles');
+  let q = '', show = 'all';
+
+  function bar(title, n, total, link) {
+    const pct = total ? Math.round(n / total * 100) : 0;
+    return `<div class="progress"><div class="progress-top"><span>${title}</span>${link || `<span>${pct}%</span>`}</div>
+      <div class="big-num" style="margin-bottom:8px">${n}<span style="font-size:0.9rem;color:var(--muted)"> / ${total}</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div></div>`;
+  }
+
+  function render() {
+    document.getElementById('summary').innerHTML =
+      bar('Achievements', ach.filter(a => done.has(a.slug)).length, ach.length) +
+      bar('Garage', (db.vehicles || []).filter(v => owned.has(v.slug)).length, (db.vehicles || []).length, '<a href="vehicles.html">Open garage ›</a>');
+    const list = ach.filter(a => {
+      const d = done.has(a.slug);
+      return (show === 'all' || (show === 'done') === d) &&
+        (!q || [a.name, a.description, a.subcategory].filter(Boolean).join(' ').toLowerCase().includes(q));
+    });
+    if (!list.length) { listEl.innerHTML = `<div class="empty">${ach.length ? 'Nothing here.' : 'No achievements in the data yet.'}</div>`; return; }
+    listEl.innerHTML = list.map(a => {
+      const d = done.has(a.slug);
+      const icon = GTA.firstImage(a);
+      const extra = [a.subcategory, a.points != null ? a.points + ' pts' : null, a.trophy || a.rarity].filter(Boolean).join(' · ');
+      return `<div class="ach ${d ? 'done' : ''}" data-slug="${GTA.esc(a.slug)}">
+        <button class="own-btn ${d ? 'on' : ''}" aria-label="Done">✓</button>
+        ${icon ? `<div class="card-icon"><img loading="lazy" src="${GTA.esc(GTA.img(icon))}" alt="" onerror="this.parentNode.remove()"></div>` : ''}
+        <div class="card-info"><div class="card-name">${GTA.esc(a.name)}</div>
+          <div class="card-sub">${GTA.esc(a.description || '')}${extra ? ` <span class="tag gold" style="margin-left:4px">${GTA.esc(extra)}</span>` : ''}</div></div>
+      </div>`;
+    }).join('');
+  }
+
+  listEl.onclick = e => {
+    const row = e.target.closest('.ach'); if (!row) return;
+    if (e.target.closest('.own-btn')) { done.toggle(row.dataset.slug); render(); return; }
+    GTA.openDetail(ach.find(a => a.slug === row.dataset.slug), 'achievements');
+  };
+  document.getElementById('search').oninput = e => { q = e.target.value.trim().toLowerCase(); render(); };
+  document.getElementById('show').onchange = e => { show = e.target.value; render(); };
+  render();
+})();
+</script>
+</body>
+</html>

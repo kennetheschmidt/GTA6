@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2b0f45" />
+  <title>GTA VI – Garage</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    .vcard { background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; cursor: pointer; transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s; display: flex; flex-direction: column; }
+    .vcard:hover { transform: translateY(-2px); border-color: rgba(255,79,163,0.6); box-shadow: 0 8px 28px rgba(255,61,127,0.18); }
+    .vcard.owned { border-color: rgba(46,230,214,0.55); }
+    .vimg { position: relative; aspect-ratio: 16/9; background: linear-gradient(180deg, #3a1440, #7a1f63 60%, #ff7a45); overflow: hidden; }
+    .vimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .vimg .own-btn { position: absolute; top: 10px; right: 10px; }
+    .vimg .price { position: absolute; left: 10px; bottom: 10px; font-family: 'Anton', Impact, sans-serif; font-size: 1.05rem; color: #fff; text-shadow: 0 2px 0 rgba(43,15,69,0.9), 0 0 10px rgba(255,61,127,0.6); }
+    .vbody { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .vname { font-family: 'Anton', Impact, sans-serif; font-size: 1.15rem; text-transform: uppercase; line-height: 1.05; transform: skewX(-6deg); transform-origin: left; }
+    .vmeta { font-size: 0.7rem; color: var(--muted); margin-bottom: 4px; }
+    .vmeta b { color: var(--accent); font-weight: 700; }
+    .toolbar { display: flex; gap: 8px; align-items: center; }
+    .toggle { padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-size: 0.8rem; cursor: pointer; font-family: inherit; white-space: nowrap; }
+    .toggle.on { border-color: var(--teal); color: var(--teal); }
+    .perf { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+    .perf div { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .perf b { display: block; font-family: 'Anton', Impact, sans-serif; font-weight: 400; font-size: 1.15rem; color: #fff; }
+    .perf span { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+    .swatch { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--muted); padding: 4px 8px 4px 4px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border); }
+    .swatch i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); }
+    .own-row { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+<div class="sunset-bar"></div>
+<header>
+  <a class="logo" href="index.html"><span class="wordmark">Leonida <span class="vi">VI</span></span><span class="page-name">Garage</span></a>
+  <nav>
+    <a class="nav-link" href="index.html">Home</a>
+    <a class="nav-link active" href="vehicles.html">Garage</a>
+    <a class="nav-link" href="database.html">Database</a>
+    <a class="nav-link" href="checklist.html">Checklist</a>
+  </nav>
+</header>
+
+<div class="page-banner"><h1>Garage</h1><p id="banner-sub">Every ride in Leonida. Tap one for full performance data.</p></div>
+<div id="controls">
+  <input id="search" class="search" type="search" placeholder="Search make or model…" autocomplete="off" />
+  <div class="toolbar">
+    <select id="sort" class="search">
+      <option value="name">A–Z</option>
+      <option value="speed">Speed</option>
+      <option value="acceleration">Acceleration</option>
+      <option value="asphalt_handling">Road handling</option>
+      <option value="off_road_handling">Off-road</option>
+      <option value="strength">Strength</option>
+      <option value="top_speed">Top speed (km/h)</option>
+      <option value="register_price">Register price</option>
+      <option value="sell_price">Sell price</option>
+    </select>
+    <button class="toggle" id="owned-toggle">Owned only</button>
+  </div>
+</div>
+<div class="chips" id="chips"></div>
+
+<main>
+  <div class="result-count" id="count"></div>
+  <div class="vgrid" id="grid"><div class="loading">Warming up the engines…</div></div>
+</main>
+
+<footer>Data provided by <a href="https://metaforge.app/gta-6/database/vehicles" target="_blank" rel="noopener">metaforge.app</a> · Fan-made, not affiliated with Rockstar Games</footer>
+
+<script src="common.js"></script>
+<script>
+(async () => {
+  const grid = document.getElementById('grid');
+  let db;
+  try { db = await GTA.load(); }
+  catch (e) { grid.innerHTML = `<div class="empty">Couldn't reach MetaForge right now. Try again in a minute.</div>`; return; }
+
+  const all = db.vehicles || [];
+  const owned = GTA.store('owned.vehicles');
+  const STAT_LABELS = { speed: 'Speed', acceleration: 'Accel', asphalt_handling: 'Handling', off_road_handling: 'Off-road', strength: 'Strength' };
+  let cls = 'All', q = '', sort = 'name', ownedOnly = false;
+
+  const subOf = v => v.subcategory || v.class || 'Other';
+  const tile = v => v.icon || `gta-6/progress/tiles-bg/vehicles/${v.slug}.webp`;
+
+  const chips = document.getElementById('chips');
+  function renderChips() {
+    const classes = [...new Set(all.map(subOf))].sort();
+    chips.innerHTML = ['All', ...classes].map(c => `<button class="filter-btn ${c === cls ? 'active' : ''}" data-c="${GTA.esc(c)}">${GTA.esc(c)}</button>`).join('');
+  }
+  chips.onclick = e => { const b = e.target.closest('.filter-btn'); if (!b) return; cls = b.dataset.c; renderChips(); render(); };
+  document.getElementById('search').oninput = e => { q = e.target.value.trim().toLowerCase(); render(); };
+  document.getElementById('sort').onchange = e => { sort = e.target.value; render(); };
+  document.getElementById('owned-toggle').onclick = e => { ownedOnly = !ownedOnly; e.target.classList.toggle('on', ownedOnly); render(); };
+
+  function sortVal(v) {
+    if (sort === 'top_speed') return v.performance?.top_speed_kmh ?? -1;
+    if (sort === 'register_price' || sort === 'sell_price') return v[sort] ?? -1;
+    return v.stats?.[sort] ?? -1;
+  }
+
+  function statBars(v) {
+    const s = v.stats || {};
+    return Object.entries(STAT_LABELS).filter(([k]) => typeof s[k] === 'number').map(([k, l]) =>
+      `<div class="stat"><span>${l}</span><div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, s[k] * 10)}%"></div></div><span class="stat-val">${s[k]}</span></div>`).join('');
+  }
+
+  function render() {
+    let list = all.filter(v => (cls === 'All' || subOf(v) === cls) && (!ownedOnly || owned.has(v.slug)) &&
+      (!q || [v.name, v.manufacturer, v.model, subOf(v), v.style, v.era].filter(Boolean).join(' ').toLowerCase().includes(q)));
+    list = sort === 'name' ? list.sort((a, b) => a.name.localeCompare(b.name)) : list.sort((a, b) => sortVal(b) - sortVal(a));
+    document.getElementById('count').textContent = `${list.length} vehicles · ${owned.size} owned of ${all.length}`;
+    if (!list.length) { grid.innerHTML = `<div class="empty">${ownedOnly ? 'No owned vehicles here yet. Tap the box on a card to mark one.' : 'Nothing matches that.'}</div>`; return; }
+    grid.innerHTML = list.map(v => `
+      <div class="vcard ${owned.has(v.slug) ? 'owned' : ''}" data-slug="${GTA.esc(v.slug)}">
+        <div class="vimg"><img loading="lazy" src="${GTA.esc(GTA.img(tile(v)))}" alt="" onerror="this.remove()">
+          <button class="own-btn ${owned.has(v.slug) ? 'on' : ''}" aria-label="Owned">✓</button>
+          ${v.register_price != null ? `<span class="price">${GTA.money(v.register_price)}</span>` : ''}
+        </div>
+        <div class="vbody">
+          <div class="vname">${GTA.esc(v.name)}</div>
+          <div class="vmeta"><b>${GTA.esc(subOf(v))}</b>${v.era ? ' · ' + GTA.esc(v.era) : ''}${sort === 'top_speed' && v.performance?.top_speed_kmh ? ` · ${v.performance.top_speed_kmh} km/h` : ''}</div>
+          ${statBars(v)}
+        </div>
+      </div>`).join('');
+  }
+
+  grid.onclick = e => {
+    const card = e.target.closest('.vcard'); if (!card) return;
+    const v = all.find(x => x.slug === card.dataset.slug);
+    if (e.target.closest('.own-btn')) { owned.toggle(v.slug); render(); return; }
+    GTA.openDetail(v, 'vehicles', detail);
+  };
+
+  function detail(v) {
+    const p = v.performance || {};
+    const perf = [
+      ['top_speed_kmh', 'Top speed', x => x + ' km/h'], ['accel_0_60_s', '0–60', x => x + 's'], ['quarter_mile_s', '¼ mile', x => x + 's'],
+      ['braking_60_0_m', 'Braking 60–0', x => x + 'm'], ['cornering_speed_kmh', 'Cornering', x => x + ' km/h'], ['mass_kg', 'Mass', x => Number(x).toLocaleString() + ' kg'],
+      ['drivetrain', 'Drivetrain', x => x], ['gears', 'Gears', x => x], ['fuel_tank_l', 'Fuel tank', x => x + ' L'], ['electric', 'Electric', x => x ? 'Yes' : 'No'],
+    ].filter(([k]) => p[k] != null && p[k] !== '').map(([k, l, f]) => `<div><b>${GTA.esc(f(p[k]))}</b><span>${l}</span></div>`).join('');
+    const facts = [['Manufacturer', v.manufacturer], ['Model', v.model], ['Year', v.model_year], ['Era', v.era], ['Style', v.style],
+      ['Mod shop', v.mod_shop_specialist], ['Register', v.register_price != null ? GTA.money(v.register_price) : null], ['Sell', v.sell_price != null ? GTA.money(v.sell_price) : null],
+      ['Seats', v.seats], ['Storage', typeof v.storage === 'object' ? null : v.storage], ['Road rating', v.rating_road], ['Off-road rating', v.rating_off_road]]
+      .filter(([, x]) => x != null && x !== '').map(([k, x]) => `<dt>${k}</dt><dd>${GTA.esc(x)}</dd>`).join('');
+    const colours = (v.factory_colours || []).map(c => {
+      const name = typeof c === 'string' ? c : (c.name || '');
+      const hex = typeof c === 'object' ? (c.hex || c.color || c.colour || '') : '';
+      return `<span class="swatch"><i style="background:${/^#?[0-9a-f]{3,8}$/i.test(hex) ? (hex[0] === '#' ? hex : '#' + hex) : 'var(--surface)'}"></i>${GTA.esc(name)}</span>`;
+    }).join('');
+    const variants = (v.standout_variants || []).map(s => {
+      const n = typeof s === 'string' ? s : s.name; const im = typeof s === 'object' ? (s.image || s.icon) : null;
+      return `<div class="card" style="cursor:default"><div class="card-icon">${im ? `<img src="${GTA.esc(GTA.img(im))}" alt="" onerror="this.remove()">` : '★'}</div><div class="card-info"><div class="card-name">${GTA.esc(n)}</div>${s.description ? `<div class="card-sub" style="white-space:normal">${GTA.esc(s.description)}</div>` : ''}</div></div>`;
+    }).join('');
+    const isOwned = owned.has(v.slug);
+    return `<img class="modal-hero" src="${GTA.esc(GTA.img(tile(v)))}" alt="" onerror="this.remove()">
+      <div class="modal-body">
+        <div><h2>${GTA.esc(v.name)}</h2><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag">${GTA.esc(subOf(v))}</span>${v.era ? `<span class="tag gold">${GTA.esc(v.era)}</span>` : ''}</div></div>
+        <label class="own-row" id="own-row"><span class="own-btn ${isOwned ? 'on' : ''}">✓</span> ${isOwned ? 'In your garage' : 'Mark as owned'}</label>
+        ${v.description ? `<div class="desc">${GTA.esc(v.description)}</div>` : ''}
+        <div><div class="section-title">Stats</div>${statBars(v)}</div>
+        ${perf ? `<div><div class="section-title">Performance</div><div class="perf">${perf}</div></div>` : ''}
+        ${facts ? `<div><div class="section-title">Details</div><dl class="kv">${facts}</dl></div>` : ''}
+        ${colours ? `<div><div class="section-title">Factory colours</div><div class="swatches">${colours}</div></div>` : ''}
+        ${variants ? `<div><div class="section-title">Standout variants</div><div style="display:grid;gap:8px">${variants}</div></div>` : ''}
+        <a class="mf-link" href="https://metaforge.app/gta-6/database/vehicles" target="_blank" rel="noopener">View on MetaForge ›</a>
+      </div>`;
+  }
+
+  document.addEventListener('click', e => {
+    if (e.target.closest('#own-row')) {
+      const name = document.querySelector('#modal-content h2')?.textContent;
+      const v = all.find(x => x.name === name); if (!v) return;
+      owned.toggle(v.slug); GTA.openDetail(v, 'vehicles', detail); render();
+    }
+  });
+
+  renderChips(); render();
+})();
+</script>
+</body>
+</html>
